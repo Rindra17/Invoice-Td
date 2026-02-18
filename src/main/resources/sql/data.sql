@@ -10,3 +10,6 @@ VALUES (1, 'Produit A', 2, 100),
        (2, 'Produit A', 5, 100),
        (2, 'Service C', 1, 200),
        (3, 'Produit B', 3, 50);
+
+INSERT INTO tax_config (label, rate)
+VALUES ('TVA STANDARD', 20)
