@@ -96,4 +96,28 @@ public class DataRetriever {
             }
         }
     }
+
+    public Double computeWeightedTurnover() throws SQLException {
+        String sql = """
+                 SELECT COALESCE(
+                SUM((il.quantity * il.unit_price) * CASE
+                                                            WHEN i.status = 'PAID' THEN 1.0
+                                                            WHEN i.status = 'CONFIRMED' THEN 0.5
+                                                            ELSE 0
+                        END
+                                ), 0) AS weightedTurnover
+                 FROM invoice i
+                          JOIN invoice_line il ON i.id = il.invoice_id
+                 WHERE i.status IN ('PAID', 'CONFIRMED')
+                """;
+
+        try (Connection conn = connection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            try (ResultSet rs = stmt.executeQuery()) {
+                rs.next();
+
+                return rs.getDouble("weightedTurnover");
+            }
+        }
+    }
 }
