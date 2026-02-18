@@ -2,6 +2,7 @@ package repository;
 
 import database.DbConnection;
 import model.EnumType;
+import model.InvoiceStatusTotals;
 import model.InvoiceTotal;
 
 import java.sql.Connection;
@@ -70,6 +71,29 @@ public class DataRetriever {
             }
         }
         return invoiceTotals;
+    }
 
+    public InvoiceStatusTotals computeStatusTotals() throws SQLException {
+        String sql = """
+                SELECT
+                     SUM(CASE WHEN i.status = 'DRAFT'     THEN il.unit_price * il.quantity ELSE 0 END) AS draft,
+                     SUM(CASE WHEN i.status = 'CONFIRMED' THEN il.unit_price * il.quantity ELSE 0 END) AS confirmed,
+                     SUM(CASE WHEN i.status = 'PAID'      THEN il.unit_price * il.quantity ELSE 0 END) AS paid
+                 FROM invoice i
+                          JOIN invoice_line il ON i.id = il.invoice_id
+                """;
+
+        try (Connection conn = connection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            try (ResultSet rs = stmt.executeQuery()) {
+                rs.next();
+                InvoiceStatusTotals invoiceStatusTotals = new InvoiceStatusTotals();
+                invoiceStatusTotals.setTotalDrafs(rs.getDouble("draft"));
+                invoiceStatusTotals.setTotalConfirmed(rs.getDouble("confirmed"));
+                invoiceStatusTotals.setTotalPaid(rs.getDouble("paid"));
+
+                return invoiceStatusTotals;
+            }
+        }
     }
 }
