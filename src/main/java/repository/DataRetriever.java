@@ -6,6 +6,7 @@ import model.InvoiceStatusTotals;
 import model.InvoiceTaxSummary;
 import model.InvoiceTotal;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -145,7 +146,7 @@ public class DataRetriever {
         List<InvoiceTaxSummary> invoiceTaxSummaries = new ArrayList<>();
 
         try (Connection conn = connection.getConnection();
-        PreparedStatement stmt = conn.prepareStatement(sql)) {
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     InvoiceTaxSummary invoiceTaxSummary = new InvoiceTaxSummary();
@@ -159,5 +160,34 @@ public class DataRetriever {
             }
         }
         return invoiceTaxSummaries;
+    }
+
+    public BigDecimal computeWeightedTurnoverTtc() throws SQLException {
+        String sql = """
+                WITH WeightedBase AS (
+                    SELECT
+                        SUM((il.quantity * il.unit_price) * CASE
+                                                                WHEN i.status = 'PAID' THEN 1.0
+                                                                WHEN i.status = 'CONFIRMED' THEN 0.5
+                            END
+                        ) as net_weighted_sum
+                    FROM invoice i
+                             JOIN invoice_line il ON i.id = il.invoice_id
+                    WHERE i.status IN ('PAID', 'CONFIRMED')
+                )
+                SELECT
+                    COALESCE(wb.net_weighted_sum * (1 + tc.rate / 100), 0) AS weightedTurnover
+                FROM WeightedBase wb
+                         CROSS JOIN tax_config tc
+                """;
+
+        try (Connection conn = connection.getConnection();
+        PreparedStatement stmt = conn.prepareStatement(sql)) {
+            try (ResultSet rs = stmt.executeQuery()) {
+                rs.next();
+
+                return rs.getBigDecimal("weightedTurnover");
+            }
+        }
     }
 }
