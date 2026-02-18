@@ -6,6 +6,6 @@ public class main {
     public static void main() throws SQLException {
         DataRetriever dataRetriever = new DataRetriever();
 
-        System.out.println(dataRetriever.computeWeightedTurnover());
+        System.out.println(dataRetriever.findInvoiceTaxSummaries());
     }
 }

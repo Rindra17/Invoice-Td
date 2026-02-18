@@ -3,6 +3,7 @@ package repository;
 import database.DbConnection;
 import model.EnumType;
 import model.InvoiceStatusTotals;
+import model.InvoiceTaxSummary;
 import model.InvoiceTotal;
 
 import java.sql.Connection;
@@ -119,5 +120,44 @@ public class DataRetriever {
                 return rs.getDouble("weightedTurnover");
             }
         }
+    }
+
+    public List<InvoiceTaxSummary> findInvoiceTaxSummaries() throws SQLException {
+        String sql = """
+                
+                WITH InvoiceTotals AS (
+                    SELECT
+                        i.id,
+                        SUM(il.unit_price * il.quantity) as base_ht
+                    FROM invoice i
+                             JOIN invoice_line il ON i.id = il.invoice_id
+                    GROUP BY i.id
+                )
+                SELECT
+                    t.id,
+                    COALESCE(t.base_ht, 0) as "HT",
+                    COALESCE(t.base_ht * tc.rate / 100, 0) as "TVA",
+                    COALESCE(t.base_ht * (1 + tc.rate / 100), 0) as "TTC"
+                FROM InvoiceTotals t
+                         CROSS JOIN tax_config tc
+                ORDER BY t.id
+                """;
+        List<InvoiceTaxSummary> invoiceTaxSummaries = new ArrayList<>();
+
+        try (Connection conn = connection.getConnection();
+        PreparedStatement stmt = conn.prepareStatement(sql)) {
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    InvoiceTaxSummary invoiceTaxSummary = new InvoiceTaxSummary();
+                    invoiceTaxSummary.setId(rs.getInt("id"));
+                    invoiceTaxSummary.setExcludingTax(rs.getDouble("HT"));
+                    invoiceTaxSummary.setVat(rs.getDouble("TVA"));
+                    invoiceTaxSummary.setIncludingTax(rs.getDouble("TTC"));
+
+                    invoiceTaxSummaries.add(invoiceTaxSummary);
+                }
+            }
+        }
+        return invoiceTaxSummaries;
     }
 }
